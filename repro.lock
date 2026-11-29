@@ -1,0 +1,9 @@
+schema = "reprobuild.solved-graph-lock.v3"
+
+[lock]
+platform = "amd64-linux"
+optimal = false
+inputs_digest = "fnv1a64:ed5d07b03b2636ff"
+variants = []
+packages = [{ name = "DemoVideoScript", version = "1.0.0", source = "DemoVideoScript", selection = "selected" }, { name = "demo_video_script", version = "0.1.0", source = "demo_video_script", selection = "selected" }, { name = "demo_video_script_webdriverio", version = "0.1.0", source = "demo_video_script_webdriverio", selection = "selected" }, { name = "nim", version = "2.0.0", source = "nim", selection = "selected" }]
+deps = [{ name = "DemoVideoScript", coord_kind = "vcs", url = "https://github.com/metacraft-labs/DemoVideoScript", revision = "5483ef13c8e3670ea6fae70d9f7cd6d6205678bf", integrity = "git-sha1:5483ef13c8e3670ea6fae70d9f7cd6d6205678bf", version = "", visibility = "public", participation = "", depends = "", tags = "" }, { name = "DemoVideoScript-WebDriverIO", self = "true", coord_kind = "vcs", url = "https://github.com/metacraft-labs/DemoVideoScript-WebDriverIO", revision = "0b50c33481b76735d511a978ea49ef0cc8da9354", integrity = "git-sha1:0b50c33481b76735d511a978ea49ef0cc8da9354", version = "", visibility = "public", participation = "", depends = "DemoVideoScript", tags = "" }]
