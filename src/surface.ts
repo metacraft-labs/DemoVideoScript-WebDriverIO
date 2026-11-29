@@ -1,8 +1,11 @@
 // A surface: the tree of page objects a binding read from the page, and
 // locator resolution over it — the same rules as DemoVideoScript's
 // surface.nim (one, none or ambiguous, with candidates; semantic keys,
-// ordinals, `focused`, `ancestor(role)`). Instance ids are paths of child
-// indices, valid until the next input.
+// ordinals, `focused`, `ancestor(role)`). An instance id is the path to its
+// node as (role, ordinal among its parent's children of that role) steps, valid
+// until the next input. Steps by role, not by child index, so a surface read
+// for some roles only (a binding that skips the parts of the page holding
+// none of them) resolves the same ids as a full read.
 import type { Locator, Segment } from "./protocol.ts";
 
 export class BackendError extends Error {
@@ -82,8 +85,13 @@ export type LocateResult =
   | { outcome: "one"; instance: string; role: string }
   | { outcome: "none" | "ambiguous"; candidates: string[] };
 
+interface Step {
+  role: string;
+  ord: number;
+}
+
 export class SurfaceIndex {
-  private ids = new Map<string, number[]>();
+  private ids = new Map<string, Step[]>();
   private next = 0;
 
   clear(): void {
@@ -93,16 +101,32 @@ export class SurfaceIndex {
   register(root: SurfaceNode, n: SurfaceNode): string {
     const path: number[] = [];
     pathTo(root, n, path);
+    const steps: Step[] = [];
+    let cur = root;
+    for (const i of path) {
+      const c = cur.children[i];
+      steps.push({
+        role: c.role,
+        ord: cur.children.slice(0, i).filter((s) => s.role === c.role).length,
+      });
+      cur = c;
+    }
     const id = `i${++this.next}`;
-    this.ids.set(id, path);
+    this.ids.set(id, steps);
     return id;
+  }
+
+  /** The roles on the path from the root to instance `id`, outermost first. */
+  rolesOf(id: string): string[] | undefined {
+    return this.ids.get(id)?.map((s) => s.role);
   }
 
   lookup(root: SurfaceNode, id: string): SurfaceNode {
     const path = this.ids.get(id);
     if (!path) throw new BackendError("not-found", `no instance ${id}`);
     let n: SurfaceNode | undefined = root;
-    for (const i of path) n = n?.children[i];
+    for (const s of path)
+      n = n?.children.filter((c) => c.role === s.role)[s.ord];
     if (!n) throw new BackendError("not-found", `instance ${id} is gone`);
     return n;
   }

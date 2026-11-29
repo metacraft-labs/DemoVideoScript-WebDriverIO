@@ -45,6 +45,27 @@ export interface ArmContext {
   open(url: string, init?: OpenOptions): Promise<WebdriverIO.Browser>;
 }
 
+/** What a request reads: the roles of its locator or instance, outermost first. */
+export interface SurfaceNeed {
+  roles: string[];
+}
+
+/** The roles a locator resolves through, or undefined when it can be anywhere. */
+function needOf(idx: SurfaceIndex, loc: Locator): SurfaceNeed | undefined {
+  const roles: string[] = [];
+  if (loc.parent !== undefined) {
+    const chain = idx.rolesOf(loc.parent);
+    if (!chain) return undefined;
+    roles.push(...chain);
+  }
+  for (const seg of loc.segments) {
+    if ("focused" in seg) return undefined;
+    if ("ancestor" in seg) roles.push(seg.ancestor);
+    else roles.push(seg.role);
+  }
+  return { roles };
+}
+
 export interface Binding {
   name: string;
   roles: Record<string, { affordances: string[]; properties: string[] }>;
@@ -53,7 +74,13 @@ export interface Binding {
     use: string,
     args: Record<string, unknown>,
   ): Promise<void>;
-  surface(ctx: ArmContext): Promise<SurfaceNode>;
+  /**
+   * The page objects on screen. With `need`, the request is about those roles
+   * only: a binding may leave out the parts of the page that hold none of them
+   * (a webview it would otherwise enter), as long as every node of a needed
+   * role, and every ancestor of one, is in the tree. Without it, everything.
+   */
+  surface(ctx: ArmContext, need?: SurfaceNeed): Promise<SurfaceNode>;
   condition(ctx: ArmContext, name: string): Promise<boolean | undefined>;
   resolveChord(ctx: ArmContext, operation: string): Promise<string | null>;
   anchor?(
@@ -175,18 +202,32 @@ export class Arm {
     return this.ctx.browser;
   }
 
-  private async refresh(): Promise<SurfaceNode> {
+  private async refresh(need?: SurfaceNeed): Promise<SurfaceNode> {
     this.browser();
-    this.tree = await this.binding.surface(this.ctx);
+    this.tree = await this.binding.surface(this.ctx, need);
     return this.tree;
+  }
+
+  /** Instance `id` from a surface read for its roles only; a full read if the
+   *  narrower one does not have it (a binding's idea of where a role is drawn
+   *  can be out of date), before it is reported gone. */
+  private async instance(id: string): Promise<SurfaceNode> {
+    const roles = this.idx.rolesOf(id);
+    if (roles) {
+      try {
+        return this.idx.lookup(await this.refresh({ roles }), id);
+      } catch (e) {
+        if (!(e instanceof BackendError)) throw e;
+      }
+    }
+    return this.idx.lookup(await this.refresh(), id);
   }
 
   private async point(
     id: string,
     anchor?: string,
   ): Promise<{ x: number; y: number }> {
-    const root = await this.refresh();
-    const n = this.idx.lookup(root, id);
+    const n = await this.instance(id);
     let p = { x: n.x + n.w / 2, y: n.y + n.h / 2 };
     if (anchor && anchor !== "center") {
       const a = this.binding.anchor
@@ -488,17 +529,27 @@ export class Arm {
           chord: await this.binding.resolveChord(this.ctx, req.operation),
         };
       case "locate": {
-        const root = await this.refresh();
-        return this.idx.locate(root, req.locator as Locator);
+        const loc = req.locator as Locator;
+        const need = needOf(this.idx, loc);
+        if (need) {
+          // read for the locator's roles; a narrower read that finds nothing
+          // is checked against a full one before "none" is reported
+          const got = this.idx.locate(await this.refresh(need), loc);
+          if (got.outcome !== "none") return got;
+        }
+        return this.idx.locate(await this.refresh(), loc);
       }
       case "read": {
         const root =
-          this.defect === "stale-read" && this.before
-            ? this.before
-            : await this.refresh();
-        const n = this.idx.lookup(root, req.instance);
+          this.defect === "stale-read" && this.before ? this.before : undefined;
+        const n = root
+          ? this.idx.lookup(root, req.instance)
+          : await this.instance(req.instance);
         const values = readNode(n, req.properties);
-        if (this.defect === "read-side-effect" && n.role !== root.role) {
+        if (
+          this.defect === "read-side-effect" &&
+          n.role !== (root ?? this.tree!).role
+        ) {
           await this.withModifiers(["Ctrl"], async () => {
             const x = Math.round(n.x + 2);
             const y = Math.round(n.y + n.h / 2);
