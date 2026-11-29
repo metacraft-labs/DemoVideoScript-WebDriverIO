@@ -375,3 +375,26 @@ test(
     );
   },
 );
+
+// A chord of several keys is typed back to back: one action sequence, so an
+// application that leaves its chord mode after a pause (VS Code, after 5 s)
+// gets every key while it waits. One round trip per key put seconds between
+// them in a realistic run, whose screen capture keeps the session busy.
+test(
+  "a multi-key chord reaches the page as one burst of keys",
+  { timeout: 300_000 },
+  () => {
+    const chordArm = `cmd:node ${join(root, "src/main.ts")} --binding ${join(root, "tests/support/chord-binding.ts")}`;
+    const r = run([
+      "run",
+      join(root, "tests/scenarios/chord-burst.yaml"),
+      "--pack",
+      join(root, "tests/support/chord.pack.yaml"),
+      "--backend",
+      chordArm,
+      "--record",
+      "off",
+    ]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  },
+);

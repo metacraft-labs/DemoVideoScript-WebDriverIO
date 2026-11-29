@@ -43,6 +43,9 @@ ARMS = [
         "a held modifier pressed and released on different input sources"),
     Arm("W11", A, "      this.lastChange > 0 && Date.now() - this.lastChange < PROGRESS_WINDOW_MS\n",
         "      false\n", "a page still redrawing at the settle timeout reported as not progressing"),
+    Arm("W12", A, "        for (const m of [...added].reverse()) k.up(w3cKey(m));\n      }\n      await k.perform(true);",
+        "        for (const m of [...added].reverse()) k.up(w3cKey(m));\n        await k.perform(true);\n      }\n      await k.perform(true);",
+        "a multi-key chord sent as one action sequence per key"),
 ]
 
 if __name__ == "__main__":

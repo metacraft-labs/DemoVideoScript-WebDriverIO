@@ -1,0 +1,8 @@
+pack: 1
+name: chord
+root: screen
+roles:
+  screen:
+    properties: { text: text, performs: int }
+stages:
+  launch-chord: ~

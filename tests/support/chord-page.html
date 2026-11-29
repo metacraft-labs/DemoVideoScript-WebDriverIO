@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Chord</title>
+  </head>
+  <body>
+    <!-- Lists the keys pressed, each with Ctrl when it was held: "ctrl+k g c". -->
+    <div id="text">ready</div>
+    <script>
+      const t = document.getElementById("text");
+      const keys = [];
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Control") return;
+        keys.push((e.ctrlKey ? "ctrl+" : "") + e.key.toLowerCase());
+        t.textContent = keys.join(" ");
+      });
+    </script>
+  </body>
+</html>

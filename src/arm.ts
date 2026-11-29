@@ -283,12 +283,22 @@ export class Arm {
         );
       await this.keyActions([], [w3cKey(key)]);
     } else if (action.chord !== undefined) {
+      // A multi-key chord (`Ctrl+K G C`) is typed back to back, as a person
+      // types it: ONE action sequence, not a round trip per key. An
+      // application that leaves its chord mode after a pause (VS Code does
+      // after 5 s) saw the keys seconds apart when the WebDriver session was
+      // busy (a realistic run captures the screen between commands), and
+      // took the last key as text.
+      const k = this.browser().action("key", { id: "keyboard" });
       for (const c of String(action.chord).split(" ")) {
         const parts = c.split("+");
-        await this.keyActions(parts.slice(0, -1), [
-          w3cKey(parts[parts.length - 1]),
-        ]);
+        const added = parts.slice(0, -1).filter((m) => !this.held.has(m));
+        for (const m of added) k.down(w3cKey(m));
+        const key = w3cKey(parts[parts.length - 1]);
+        k.down(key).up(key);
+        for (const m of [...added].reverse()) k.up(w3cKey(m));
       }
+      await k.perform(true);
     } else if (action.type !== undefined) {
       const text: string =
         typeof action.type === "string" ? action.type : action.type.text;
