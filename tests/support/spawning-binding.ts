@@ -16,7 +16,17 @@ const binding: Binding = {
     writeFileSync(process.env.DVS_TEST_CHILD_PID_FILE!, String(child.pid));
   },
   async surface() {
-    return { role: "screen", keys: [], props: {}, x: 0, y: 0, w: 1, h: 1, visible: true, children: [] };
+    return {
+      role: "screen",
+      keys: [],
+      props: {},
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 1,
+      visible: true,
+      children: [],
+    };
   },
   async condition() {
     return undefined;

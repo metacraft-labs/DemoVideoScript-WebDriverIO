@@ -37,13 +37,27 @@ async function runArm(end: "stdin" | "SIGTERM" | "SIGHUP"): Promise<number> {
   const dir = mkdtempSync(join(tmpdir(), "dvs-wd-children-"));
   const pidFile = join(dir, "child.pid");
   try {
-    const arm = spawn("node", [join(root, "src/main.ts"), "--binding", join(root, "tests/support/spawning-binding.ts")], {
-      env: { ...process.env, DVS_TEST_CHILD_PID_FILE: pidFile },
-      stdio: ["pipe", "pipe", "inherit"],
-    });
+    const arm = spawn(
+      "node",
+      [
+        join(root, "src/main.ts"),
+        "--binding",
+        join(root, "tests/support/spawning-binding.ts"),
+      ],
+      {
+        env: { ...process.env, DVS_TEST_CHILD_PID_FILE: pidFile },
+        stdio: ["pipe", "pipe", "inherit"],
+      },
+    );
     const exited = new Promise<void>((r) => arm.on("exit", () => r()));
-    arm.stdin.write(JSON.stringify({ id: 1, call: "stage", use: "start-child", with: {} }) + "\n");
-    assert.ok(await until(() => existsSync(pidFile), 20_000), "the stage started its child");
+    arm.stdin.write(
+      JSON.stringify({ id: 1, call: "stage", use: "start-child", with: {} }) +
+        "\n",
+    );
+    assert.ok(
+      await until(() => existsSync(pidFile), 20_000),
+      "the stage started its child",
+    );
     const child = parseInt(readFileSync(pidFile, "utf8"), 10);
     assert.ok(alive(child), "the child runs while the arm does");
     if (end === "stdin") arm.stdin.end();
@@ -56,10 +70,14 @@ async function runArm(end: "stdin" | "SIGTERM" | "SIGHUP"): Promise<number> {
 }
 
 for (const end of ["stdin", "SIGTERM", "SIGHUP"] as const) {
-  test(`an arm ended by ${end === "stdin" ? "its input closing" : end} leaves no child running`, { timeout: 60_000 }, async () => {
-    const child = await runArm(end);
-    const gone = await until(() => !alive(child), 5_000);
-    if (!gone) process.kill(child, "SIGKILL");
-    assert.ok(gone, `pid ${child}, started by the binding, outlived the arm`);
-  });
+  test(
+    `an arm ended by ${end === "stdin" ? "its input closing" : end} leaves no child running`,
+    { timeout: 60_000 },
+    async () => {
+      const child = await runArm(end);
+      const gone = await until(() => !alive(child), 5_000);
+      if (!gone) process.kill(child, "SIGKILL");
+      assert.ok(gone, `pid ${child}, started by the binding, outlived the arm`);
+    },
+  );
 }

@@ -108,7 +108,10 @@ rl.on("close", () => {
 // children, is killed when the arm exits, however it exits.
 function processTree(pid: number): number[] {
   const r = spawnSync("pgrep", ["-P", String(pid)], { encoding: "utf8" });
-  const kids = (r.stdout ?? "").split("\n").filter((x) => x.trim()).map((x) => parseInt(x, 10));
+  const kids = (r.stdout ?? "")
+    .split("\n")
+    .filter((x) => x.trim())
+    .map((x) => parseInt(x, 10));
   return kids.flatMap((k) => [...processTree(k), k]);
 }
 process.on("exit", () => {
@@ -124,7 +127,10 @@ process.on("exit", () => {
 // the runner's pipes open.
 for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
   process.on(sig, () => {
-    arm.close().finally(() =>
-      process.exit(sig === "SIGTERM" ? 143 : sig === "SIGHUP" ? 129 : 130));
+    arm
+      .close()
+      .finally(() =>
+        process.exit(sig === "SIGTERM" ? 143 : sig === "SIGHUP" ? 129 : 130),
+      );
   });
 }

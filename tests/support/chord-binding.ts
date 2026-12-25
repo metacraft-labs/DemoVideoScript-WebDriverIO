@@ -15,7 +15,9 @@ const binding: Binding = {
   roles: {},
   async stage(ctx, use) {
     if (use !== "launch-chord") throw new Error(`no stage procedure '${use}'`);
-    await ctx.open(pathToFileURL(join(import.meta.dirname, "chord-page.html")).href);
+    await ctx.open(
+      pathToFileURL(join(import.meta.dirname, "chord-page.html")).href,
+    );
     // The session's own object refuses a new property, so the arm is
     // handed a view of it that counts the calls and forwards everything.
     const b: any = ctx.browser!;
