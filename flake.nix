@@ -94,6 +94,53 @@
             };
           };
           referencePython = pkgs.python3.withPackages (ps: [ ps.jsonschema ]);
+          # The fonts Chromium lays pages out with, pinned so the dev shell no
+          # longer depends on the host's /etc/fonts. Pages that size themselves
+          # from measured text need a font: the conformance application takes
+          # its cell width from a probe glyph in "DejaVu Sans Mono", and where
+          # fontconfig lists no fonts that glyph measures 0 px, leaving the
+          # window 0 px wide so no pointer input lands. This file lists only
+          # the pinned DejaVu text fonts (the maths face is rejected) and binds
+          # the generic families to them; a family it does not hold, or none,
+          # falls back to sans-serif, as with fontconfig's stock
+          # 49-sansserif.conf. The appended rendering defaults are fontconfig's
+          # stock slight hinting, antialiasing, no sub-pixel order and the
+          # default LCD filter, so text set in DejaVu has the advances it has
+          # on a stock desktop host.
+          # https://www.freedesktop.org/software/fontconfig/fontconfig-user.html
+          fontsConf = pkgs.writeText "dvs-webdriverio-fonts.conf" ''
+            <?xml version="1.0"?>
+            <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+            <fontconfig>
+              <dir>${pkgs.dejavu_fonts}/share/fonts</dir>
+              <selectfont>
+                <rejectfont><glob>*/DejaVuMathTeXGyre.ttf</glob></rejectfont>
+              </selectfont>
+              <alias><family>sans</family><prefer><family>sans-serif</family></prefer></alias>
+              <alias><family>mono</family><prefer><family>monospace</family></prefer></alias>
+              <match target="pattern">
+                <edit name="family" mode="append_last"><string>sans-serif</string></edit>
+              </match>
+              <alias binding="strong">
+                <family>monospace</family>
+                <prefer><family>DejaVu Sans Mono</family></prefer>
+              </alias>
+              <alias binding="strong">
+                <family>sans-serif</family>
+                <prefer><family>DejaVu Sans</family></prefer>
+              </alias>
+              <alias binding="strong">
+                <family>serif</family>
+                <prefer><family>DejaVu Serif</family></prefer>
+              </alias>
+              <match target="pattern">
+                <edit name="hintstyle" mode="append"><const>hintslight</const></edit>
+                <edit name="antialias" mode="append"><bool>true</bool></edit>
+                <edit name="rgba" mode="append"><const>none</const></edit>
+                <edit name="lcdfilter" mode="append"><const>lcddefault</const></edit>
+              </match>
+            </fontconfig>
+          '';
         in
         {
           devShells.default = pkgs.mkShell {
@@ -118,6 +165,8 @@
             DVS_NODE_MODULES = "${nodeModules}/node_modules";
             DVS_CHROME = "${pkgs.chromium}/bin/chromium";
             DVS_CHROMEDRIVER = "${pkgs.chromedriver}/bin/chromedriver";
+            # the fonts the browser lays pages out with (`fontsConf` above)
+            FONTCONFIG_FILE = "${fontsConf}";
             shellHook = ''
               ${ownRepoOnly installGitHooks}
               echo "DemoVideoScript-WebDriverIO dev shell - node $(node --version)"
