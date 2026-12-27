@@ -1,0 +1,8 @@
+scenario: 1
+name: webdriverio/chord-burst
+pack: chord
+stage:
+  - use: launch-chord
+steps:
+  - chord: Ctrl+k g c
+  - expect: { at: screen, text: "ctrl+k g c", performs: 1 }
